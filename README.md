@@ -11,6 +11,7 @@
 | 方式 | 操作 |
 | --- | --- |
 | macOS 应用（推荐） | 双击 `dist/Text Diff Studio.app`，原生窗口直接打开，无需浏览器和本地服务 |
+| Chrome 扩展 | 打开 `chrome://extensions` → 开启「开发者模式」→「加载已解压的扩展程序」选择 `chrome-extension/` 目录，点击工具栏图标在新标签页打开工具 |
 | 双击启动（浏览器标签页） | 双击 `启动.command`，自动启动本地服务并打开浏览器 |
 | 双击启动（独立应用窗口） | 双击 `启动（应用窗口）.command`，以 Chrome 的 `--app` 模式打开无地址栏的独立窗口 |
 | 命令行 | `node server.mjs --port 8090 --open`（零依赖 Node 静态服务器） |
@@ -37,6 +38,23 @@
 ```
 
 脚本会编译 `macos/main.swift`（`swiftc`，arm64 + x86_64 合并为通用二进制）、复制网页资源与 `macos/Info.plist`、由 `macos/AppIcon.png` 生成 `AppIcon.icns`、ad-hoc 签名并输出 `dist/Text Diff Studio.app` 与 `dist/Text Diff Studio-macOS.zip`。需要 macOS 13+ 与 Xcode 命令行工具（`xcode-select --install`，提供 `swiftc` / `sips` / `iconutil` / `codesign`）。修改 `js/`、`css/`、`index.html` 后重新运行一次脚本即可更新应用。
+
+## Chrome 扩展
+
+`chrome-extension/` 是可直接加载的 Manifest V3 扩展（适用于 Chrome 及 Edge 等 Chromium 浏览器），内置完整离线页面，无需联网，仅申请 `storage` 权限（用于记住已打开的工具标签页）。点击浏览器工具栏的扩展图标，会在新标签页打开完整的 Text Diff Studio；再次点击会聚焦并复用已打开的标签页，不会重复新开。
+
+| 方式 | 操作 |
+| --- | --- |
+| 加载已解压（本机使用） | 打开 `chrome://extensions` → 打开右上角「开发者模式」→ 点击「加载已解压的扩展程序」→ 选择本项目的 `chrome-extension/` 目录 |
+| 压缩包（商店上传） | `dist/Text Diff Studio-chrome-extension.zip` 可直接上传 Chrome 开发者后台（Chrome Web Store）；解压后同样是可直接加载的扩展目录 |
+
+重新构建（修改网页资源或图标后运行，会刷新 `chrome-extension/app/`、`chrome-extension/icons/` 并重新打包 zip）：
+
+```bash
+./build-chrome-extension.sh
+```
+
+扩展页面与网站功能完全一致：实时对比、字符级高亮、逐块合并、差异导航、查找、编码导入、下载与报告导出、本地自动保存（页面运行在 `chrome-extension://` 源下，数据保存在扩展自己的 `localStorage` 中，与网页版互不影响）。
 
 ## 部署到服务器 / 内网
 
@@ -104,13 +122,20 @@ text-diff-studio/
 ├── 启动（应用窗口）.command    # 双击启动（Chrome 独立应用窗口，默认端口 8091）
 ├── .gitignore                 # 忽略 .DS_Store
 ├── build-macos-app.sh         # 构建 macOS 应用脚本
+├── build-chrome-extension.sh  # 构建 Chrome 扩展（同步 app/ 与图标并打包 zip）
+├── chrome-extension/          # Chrome 扩展（Manifest V3，可直接「加载已解压的扩展程序」）
+│   ├── manifest.json          # 扩展清单
+│   ├── background.js          # 点击图标打开 / 聚焦工具标签页
+│   ├── icons/                 # 16 / 32 / 48 / 128 图标
+│   └── app/                   # 扩展内置的离线页面（由脚本从项目根目录同步）
 ├── macos/
 │   ├── main.swift             # 原生外壳（WKWebView、菜单、保存/打开对话框、tds:// 协议）
 │   ├── Info.plist             # 应用包信息
 │   ├── AppIcon.svg / AppIcon.png  # 应用图标源文件（PNG 用于生成 icns）
 ├── dist/                      # 构建产物（可用脚本重新生成）
 │   ├── Text Diff Studio.app
-│   └── Text Diff Studio-macOS.zip
+│   ├── Text Diff Studio-macOS.zip
+│   └── Text Diff Studio-chrome-extension.zip
 ├── samples/                   # 示例文本
 │   ├── sample-a.txt
 │   └── sample-b.txt

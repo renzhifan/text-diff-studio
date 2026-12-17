@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Text Diff Studio · 文本比对工具",
+  "short_name": "文本比对",
+  "version": "1.0.0",
+  "description": "离线文本比对：行级 + 字符级差异高亮、逐块合并、差异导航、忽略选项、查找、编码导入与报告导出。点击图标在新标签页打开完整工具。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "打开 Text Diff Studio（文本比对工具）",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["storage"],
+  "offline_enabled": true
+}

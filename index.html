@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文本比对工具 · Text Diff Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M9 11h12m0 0-3-3m3 3-3 3M23 21H11m0 0 3-3m-3 3 3 3' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/codemirror.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="26" height="26"><rect x="4" y="6" width="10" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="18" y="6" width="10" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 13h8m0 0-2.2-2.2M20 13l-2.2 2.2M20 19h-8m0 0 2.2-2.2M12 19l2.2 2.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <div class="brand-text">
+          <h1>文本比对工具</h1>
+          <p>行级 + 字符级差异 · 逐块合并 · 完全本地处理</p>
+        </div>
+      </div>
+      <span class="privacy-note">内容仅在本地处理，不会上传服务器</span>
+    </header>
+
+    <div class="tool-stack">
+      <!-- 主工具栏 -->
+      <section class="toolbar toolbar-primary">
+        <div class="group">
+          <button id="btn-prev" class="btn" type="button" title="上一处差异（Shift+F7）">▲ 上一处</button>
+          <button id="btn-next" class="btn" type="button" title="下一处差异（F7）">▼ 下一处</button>
+          <span id="nav-index" class="nav-index" title="当前差异块 / 差异块总数">0 / 0</span>
+        </div>
+        <span class="vsep"></span>
+        <div class="group">
+          <button id="btn-stop" class="btn" type="button" title="暂停实时对比">停止</button>
+          <button id="btn-clear" class="btn" type="button" title="清空两侧文本">清空</button>
+          <button id="btn-more" class="btn" type="button" aria-expanded="false" aria-controls="more-panel">更多 ▾</button>
+        </div>
+        <span class="spacer"></span>
+        <div class="group">
+          <button id="btn-swap" class="btn" type="button" title="交换原始文本与目标文本">⇄ 交换</button>
+          <button id="btn-sample" class="btn" type="button" title="载入示例文本">示例</button>
+          <button id="btn-fullscreen" class="btn" type="button" title="切换全屏（Esc 退出）">全屏</button>
+          <button id="btn-compare" class="btn btn-primary" type="button">开始对比</button>
+        </div>
+      </section>
+
+      <!-- 更多面板 -->
+      <section id="more-panel" class="more-panel" hidden>
+        <div class="more-head">
+          <strong>纯文本备用编辑区</strong>
+          <span class="more-hint">与上方编辑器内容实时同步，可直接粘贴或编辑（适合编辑器未加载时的备用操作）</span>
+        </div>
+        <div class="more-grid">
+          <label class="raw-field">
+            <span>原始文本（备用）</span>
+            <textarea id="raw-left" spellcheck="false" placeholder="在此粘贴或编辑原始文本…"></textarea>
+          </label>
+          <label class="raw-field">
+            <span>目标文本（备用）</span>
+            <textarea id="raw-right" spellcheck="false" placeholder="在此粘贴或编辑目标文本…"></textarea>
+          </label>
+        </div>
+      </section>
+
+      <!-- 选项工具栏 -->
+      <section class="toolbar toolbar-options">
+        <label class="check"><input type="checkbox" id="opt-live" checked> 实时对比</label>
+        <label class="check"><input type="checkbox" id="opt-wrap"> 自动换行</label>
+        <label class="check"><input type="checkbox" id="opt-ignore-ws"> 忽略空白</label>
+        <label class="check"><input type="checkbox" id="opt-ignore-case"> 忽略大小写</label>
+        <label class="check"><input type="checkbox" id="opt-char" checked> 字符级高亮</label>
+        <span class="vsep"></span>
+        <label class="inline-field">导入编码
+          <select id="encoding-select">
+            <option value="utf-8">UTF-8</option>
+            <option value="gb18030">GB18030 / GBK</option>
+          </select>
+        </label>
+      </section>
+
+      <!-- 查找工具栏 -->
+      <section class="toolbar toolbar-search">
+        <label class="inline-field">搜索文本
+          <input id="search-input" type="search" placeholder="输入要查找的内容…" autocomplete="off">
+        </label>
+        <label class="inline-field">搜索侧
+          <select id="search-side">
+            <option value="left">左侧（原始文本）</option>
+            <option value="right">右侧（目标文本）</option>
+          </select>
+        </label>
+        <button id="btn-search" class="btn" type="button">查找</button>
+        <span id="search-info" class="search-info"></span>
+      </section>
+
+      <!-- 差异统计与状态 -->
+      <section class="summary-row">
+        <div class="summary-badges">
+          <span class="badge-stat badge-insert">新增块 <b id="stat-insert">0</b></span>
+          <span class="badge-stat badge-delete">删除块 <b id="stat-delete">0</b></span>
+          <span class="badge-stat badge-change">修改块 <b id="stat-change">0</b></span>
+        </div>
+        <span id="status" class="status">准备就绪</span>
+      </section>
+
+      <!-- 下载与合并 -->
+      <section class="toolbar toolbar-export">
+        <span class="group-label">下载与合并</span>
+        <div class="group">
+          <button id="btn-dl-left" class="btn btn-sm" type="button">下载原文</button>
+          <button id="btn-dl-right" class="btn btn-sm" type="button">下载目标</button>
+        </div>
+        <span class="vsep"></span>
+        <div class="group">
+          <button id="btn-merge-l2r" class="btn btn-sm" type="button" title="用原始文本覆盖目标文本">左→右</button>
+          <button id="btn-merge-r2l" class="btn btn-sm" type="button" title="用目标文本覆盖原始文本">右→左</button>
+        </div>
+        <span class="vsep"></span>
+        <div class="group">
+          <button id="btn-copy-report" class="btn btn-sm" type="button">复制报告</button>
+          <button id="btn-dl-report" class="btn btn-sm" type="button">下载报告</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 双栏编辑器 -->
+    <section class="panes" id="panes">
+      <article class="pane" data-side="left">
+        <div class="pane-head">
+          <strong>原始文本</strong>
+          <span class="pane-meta" id="meta-left">0 行 · 0 字符</span>
+          <div class="pane-actions">
+            <button class="btn btn-sm" type="button" data-act="import" data-side="left">导入</button>
+            <button class="btn btn-sm" type="button" data-act="copy" data-side="left">复制</button>
+            <button class="btn btn-sm" type="button" data-act="clear" data-side="left">清空</button>
+          </div>
+        </div>
+        <div class="editor-wrap" id="editor-left"></div>
+        <div class="drop-mask">松开鼠标：导入文件到「原始文本」</div>
+      </article>
+
+      <article class="pane" data-side="right">
+        <div class="pane-head">
+          <strong>目标文本</strong>
+          <span class="pane-meta" id="meta-right">0 行 · 0 字符</span>
+          <div class="pane-actions">
+            <button class="btn btn-sm" type="button" data-act="import" data-side="right">导入</button>
+            <button class="btn btn-sm" type="button" data-act="copy" data-side="right">复制</button>
+            <button class="btn btn-sm" type="button" data-act="clear" data-side="right">清空</button>
+          </div>
+        </div>
+        <div class="editor-wrap" id="editor-right"></div>
+        <div class="drop-mask">松开鼠标：导入文件到「目标文本」</div>
+      </article>
+    </section>
+
+    <footer class="app-foot">
+      提示：可直接把文件拖入任一编辑区导入；<kbd>F7</kbd> / <kbd>Shift</kbd>+<kbd>F7</kbd> 跳转下一处 / 上一处差异；<kbd>Esc</kbd> 退出全屏。
+    </footer>
+  </div>
+
+  <input type="file" id="file-input" hidden>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/codemirror.min.js"></script>
+  <script src="js/diff.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
